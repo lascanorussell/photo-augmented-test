@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Scenery WebAR</title>
+
+  <!-- A-Frame 1.5.0 + MindAR 1.2.5 -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    #sound-btn {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999;
+      padding: 10px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <button id="sound-btn" type="button">Tap for Sound</button>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-assets>
+      <video
+        id="scenery-video"
+        src="./video.mp4"
+        preload="auto"
+        loop
+        muted
+        playsinline
+        webkit-playsinline
+        crossorigin="anonymous"
+      ></video>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- targetIndex: 0 matches the single image compiled into targets.mind -->
+    <a-entity id="photo-target" mindar-image-target="targetIndex: 0">
+      <a-video
+        id="ar-video"
+        src="#scenery-video"
+        position="0 0 0"
+        width="1"
+        height="0.75"
+      ></a-video>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const video = document.getElementById("scenery-video");
+    const arVideo = document.getElementById("ar-video");
+    const target = document.getElementById("photo-target");
+    const soundBtn = document.getElementById("sound-btn");
+
+    // MindAR normalizes target width to 1; compute exact height from the video's aspect ratio
+    function syncAspectRatio() {
+      if (video.videoWidth && video.videoHeight) {
+        const aspectHeight = video.videoHeight / video.videoWidth;
+        arVideo.setAttribute("height", aspectHeight.toFixed(4));
+      }
+    }
+
+    if (video.readyState >= 1) {
+      syncAspectRatio();
+    } else {
+      video.addEventListener("loadedmetadata", syncAspectRatio);
+    }
+
+    // Play automatically when the scenery photo is detected
+    target.addEventListener("targetFound", () => {
+      video.play().catch((err) => {
+        console.warn("Playback waiting for user gesture:", err);
+      });
+      soundBtn.style.display = "block";
+    });
+
+    // Pause when the camera moves away from the photo
+    target.addEventListener("targetLost", () => {
+      video.pause();
+      soundBtn.style.display = "none";
+    });
+
+    // Unlock and toggle audio on iOS Safari and Android Chrome
+    soundBtn.addEventListener("click", () => {
+      video.muted = !video.muted;
+      if (video.paused) {
+        video.play().catch(() => {});
+      }
+      soundBtn.textContent = video.muted ? "Tap for Sound" : "Mute Sound";
+    });
+  </script>
+</body>
+</html>
